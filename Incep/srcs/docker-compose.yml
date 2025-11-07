@@ -1,0 +1,145 @@
+version: '3.8'
+
+networks:
+  inception:
+    driver: bridge
+
+volumes:
+  mariadb:
+    driver: local
+    name: mariadb
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/natsu/data/mariadb
+  wordpress:
+    driver: local
+    name: wordpress
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/natsu/data/wordpress
+
+
+services:
+  mariadb:
+    container_name: mariadb
+    image: mariadb
+    build: requirements/mariadb
+    env_file:
+      - ./.env
+    volumes:
+      - mariadb:/var/lib/mysql
+    networks:
+      - inception
+    restart: always
+
+  wordpress:
+    container_name: wordpress
+    image: wordpress
+    build: requirements/wordpress
+    depends_on:
+      - mariadb
+    volumes:
+      - wordpress:/var/www/html
+    networks:
+      - inception
+    env_file:
+      - ./.env
+    restart: always
+
+  nginx:
+    container_name: nginx
+    image: nginx
+    build: requirements/nginx
+    depends_on:
+      - wordpress
+    ports:
+      - "443:443"
+    volumes:
+      - wordpress:/var/www/html
+    networks:
+      - inception
+    env_file:
+      - ./.env
+    restart: always
+
+  redis:
+    container_name: redis
+    image: redis
+    build: requirements/bonus/redis
+    ports:
+      - "6379:6379"
+    networks:
+      - inception
+    depends_on:
+      - wordpress
+    env_file:
+      - ./.env
+    restart: always
+
+  adminer:
+    build: ./requirements/bonus/adminer
+    container_name: adminer
+    image: adminer
+    restart: always
+    ports:
+      - "7070:7070"
+    networks:
+      - inception
+    depends_on:
+      - mariadb
+    restart: always
+
+  cadvisor:
+    container_name: cadvisor
+    image: cadvisor
+    build: requirements/bonus/cadvisor
+    ports:
+      - "9090:9090"
+    networks:
+      - inception
+    volumes:
+      - "/:/rootfs:ro"
+      - "/var/run:/var/run:rw"
+      - "/sys:/sys:ro"
+      - "/var/lib/docker/:/var/lib/docker:ro"
+      - "/etc/machine-id:/etc/machine-id:ro"
+      - "/dev/kmsg:/dev/kmsg:ro"
+    restart: always
+
+  website:
+    container_name: website
+    image: website
+    build: requirements/bonus/website
+    ports:
+      - "8080:80"
+    networks:
+      - inception
+    restart: always
+
+
+  # vsftpd:
+  #   container_name: vsftpd
+  #   image: vsftpd
+  #   build: requirements/bonus/vsftpd
+  #   volumes:
+  #   - wordpress:/var/www/html
+  #   ports:
+  #     - "21:21"
+  #     - "20:20"
+  #     - "40000-40010:40000-40010"
+  #   networks:
+  #     - inception
+  #   depends_on:
+  #     - wordpress
+  #   env_file:
+  #     - ./.env
+  #   restart: always
+
+#http://localhost:7070/ #adminer
+#https://localhost or  #https://olabas.42.fr  #nginx
+#http://localhost:9090/containers/  #cAdvisor
+#https://localhost:6379/ #redis
+#https://localhost/wp-admin  or #https://olabas.42.fr/wp-admin  #wordpress
+
